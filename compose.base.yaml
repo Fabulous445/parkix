@@ -1,0 +1,76 @@
+# Base Docker Compose file for Parkix Smart Parking
+x-env-file: &env_file [.env]
+
+x-db-env: &db_env
+  POSTGRES_DB: ${POSTGRES_DB:-room_assets_db}
+  POSTGRES_USER: ${POSTGRES_USER:-postgres}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+
+x-fastify-env: &fastify_env
+  DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-room_assets_db}?schema=public
+  PORT: "3000"
+  NODE_ENV: ${NODE_ENV:-development}
+  COOKIE_SECRET: ${COOKIE_SECRET:-}
+  CSRF_SECRET: ${CSRF_SECRET:-}
+  ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-}
+  ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+
+x-db-healthy: &db_healthy
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:17-alpine
+    env_file: *env_file
+    environment: *db_env
+    volumes:
+      - "db_data:/var/lib/postgresql/data"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-room_assets_db}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migration:
+    <<: *db_healthy
+    env_file: *env_file
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment: *fastify_env
+    command: ["sh", "-lc", "./node_modules/.bin/prisma migrate deploy --schema=prisma/schema.prisma"]
+    restart: "no"
+
+  backend:
+    depends_on:
+      db:
+        condition: service_healthy
+      migration:
+        condition: service_completed_successfully
+    env_file: *env_file
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment: *fastify_env
+    expose:
+      - "3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>r.ok?process.exit(0):process.exit(1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  scalar:
+    image: scalarapi/api-reference:latest
+    environment:
+      API_REFERENCE_CONFIG: >
+        {"layout":"modern","theme":"purple",
+        "sources":[{"name":"API","url":"/openapi.json"}]}
+    expose:
+      - "8080"
+
+volumes:
+  db_data:

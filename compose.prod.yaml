@@ -1,0 +1,42 @@
+# Prod override for Docker Compose
+services:
+  db:
+    restart: unless-stopped
+
+  migration:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: prod
+    command: ["sh", "-lc", "./node_modules/.bin/prisma migrate deploy --schema=prisma/schema.prisma"]
+    restart: "no"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: prod
+    command: ["node", "dist/server.js"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migration:
+        condition: service_completed_successfully
+
+  scalar:
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: prod
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+      scalar:
+        condition: service_started
+    ports:
+      - "80:80"
