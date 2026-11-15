@@ -1,0 +1,136 @@
+generator client {
+  provider      = "prisma-client"
+  output        = "../src/generated/prisma"
+  binaryTargets = ["native", "windows", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  login         String    @unique
+  phone         String?
+  role          String    @default("user")
+  vehiclePlate  String?
+  passwordHash  String    @default("")
+  salt          String?
+  city          String    @default("moscow") // moscow | spb
+  walletBalance Float     @default(4850)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @default(now()) @updatedAt
+  bookings      Booking[]
+  sessions      Session[]
+  cars          Car[]
+}
+
+model Car {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plate     String
+  model     String   @default("Основной автомобиль ANPR")
+  vehClass  String   @default("sedan") // sedan | suv | ev
+  cityTag   String   @default("МСК")   // МСК | СПБ
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([userId])
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+  userAgent  String?
+  ipAddress  String?
+
+  @@index([userId])
+  @@index([tokenHash])
+}
+
+model Hub {
+  id            String    @id // e.g. "oruzheiny", "city", "lakhta"
+  city          String    // "moscow" | "spb"
+  name          String
+  district      String
+  address       String
+  ceiling       String    @default("2.40 м")
+  hourlyRate    Float     @default(250)
+  dailyRate     Float     @default(1750)
+  monthlyRate   Float     @default(20000)
+  occupiedSeeds Int[]     @default([])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @default(now()) @updatedAt
+  rooms         Room[]
+
+  @@index([city])
+}
+
+model Room {
+  id           String    @id @default(cuid())
+  code         String    @unique
+  name         String
+  capacity     Int       @default(1)
+  equipment    String[]  @default([])
+  status       String    @default("available") // available | reserved | maintenance
+  note         String?
+  zone         String    @default("business") // business | shopping | hub | residential
+  hourlyRate   Float     @default(100)
+  locationHint String?
+  features     String[]  @default([])
+  hubId        String?
+  hub          Hub?      @relation(fields: [hubId], references: [id], onDelete: Cascade)
+  city         String    @default("moscow") // moscow | spb
+  level        String    @default("-1")     // -1 | -2 | -3
+  sector       String    @default("A")      // A | B
+  slotCode     String?                      // A-01 .. B-10
+  isEv         Boolean   @default(false)
+  isXxl        Boolean   @default(false)
+  isNearLift   Boolean   @default(false)
+  walkMeters   Int       @default(15)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  bookings     Booking[]
+
+  @@index([hubId, level])
+  @@index([city])
+}
+
+model Booking {
+  id                String   @id @default(cuid())
+  title             String
+  type              String   @default("standard")
+  roomId            String
+  room              Room     @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  userId            String?
+  user              User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  organizerName     String?
+  organizerEmail    String?
+  startTime         DateTime // Stored in UTC
+  endTime           DateTime // Stored in UTC
+  status            String   @default("confirmed") // confirmed | cancelled | completed | overtime
+  prepMinutesBefore Int      @default(0)
+  prepMinutesAfter  Int      @default(0)
+  vehiclePlate      String?
+  totalAmount       Float    @default(0)
+  paidAmount        Float    @default(0)
+  pinCode           String?  @default("#1234")
+  qrToken           String?
+  isOvertime        Boolean  @default(false)
+  extendedCount     Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([roomId, startTime, endTime])
+  @@index([userId])
+  @@index([status])
+}
