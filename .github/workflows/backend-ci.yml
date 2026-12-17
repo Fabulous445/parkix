@@ -1,0 +1,75 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [ master, main ]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-ci.yml'
+  pull_request:
+    branches: [ master, main ]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-ci.yml'
+  workflow_dispatch: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: parkix_integration_test
+          POSTGRES_USER: parkix_test
+          POSTGRES_PASSWORD: ParkixTest2026_LocalOnly
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package.json
+
+      - name: Install dependencies
+        run: npm ci || npm install
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Run automated unit tests
+        run: npm test
+
+      - name: Apply migrations to PostgreSQL 17 test database
+        run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: postgresql://parkix_test:ParkixTest2026_LocalOnly@localhost:5432/parkix_integration_test?schema=public
+
+      - name: Run PostgreSQL 17 integration tests
+        run: npm run test:pg
+        env:
+          DATABASE_URL: postgresql://parkix_test:ParkixTest2026_LocalOnly@localhost:5432/parkix_integration_test?schema=public
+          PARKIX_PG_TEST_DATABASE: parkix_integration_test
+
+      - name: Build backend
+        run: npm run build
