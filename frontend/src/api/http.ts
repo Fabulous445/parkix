@@ -11,11 +11,18 @@ export const http = axios.create({
   },
 })
 
+let memoryCsrfToken: string | null = null
+
+export function setCsrfToken(token: string | null): void {
+  memoryCsrfToken = token
+}
+
 /**
- * Extract CSRF token from non-HttpOnly cookie 'parkix_csrf'.
- * Never attempts to access HttpOnly session cookie.
+ * Extract CSRF token from in-memory cache (for cross-origin deployments)
+ * or non-HttpOnly cookie 'parkix_csrf'. Never accesses HttpOnly session cookie.
  */
 export function getCsrfToken(): string | null {
+  if (memoryCsrfToken) return memoryCsrfToken
   if (typeof document === 'undefined') return null
   const match = document.cookie.match(/(?:^|;\s*)parkix_csrf=([^;]+)/)
   return match ? decodeURIComponent(match[1]) : null
@@ -85,7 +92,15 @@ export function extractErrorMessage(err: unknown): string {
 }
 
 http.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const url = response.config?.url || ''
+    if (url.includes('/auth/logout')) {
+      setCsrfToken(null)
+    } else if (response.data && typeof response.data.csrfToken === 'string' && response.data.csrfToken) {
+      setCsrfToken(response.data.csrfToken)
+    }
+    return response
+  },
   (error) => {
     if (axios.isAxiosError(error) && error.response?.status === 401) {
       const url = error.config?.url || ''

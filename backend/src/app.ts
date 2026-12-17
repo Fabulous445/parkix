@@ -91,6 +91,7 @@ export async function buildApp(opts?: { isProduction?: boolean; cookieSecret?: s
   // 1. Security Headers
   await app.register(helmet, {
     contentSecurityPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
   })
 
   // 2. Cookie parser
@@ -264,19 +265,21 @@ export async function buildApp(opts?: { isProduction?: boolean; cookieSecret?: s
   })
 
   // Helper functions for Auth Cookies
+  const cookieSameSite: 'none' | 'lax' = isProd && configuredOrigins.length > 0 ? 'none' : 'lax'
+
   function setAuthCookies(reply: any, rawToken: string, csrfToken: string) {
     reply.setCookie(SESSION_COOKIE_NAME, rawToken, {
       path: '/',
       httpOnly: true,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
+      sameSite: cookieSameSite,
+      secure: isProd,
       maxAge: SESSION_MAX_AGE_SECONDS,
     })
     reply.setCookie(CSRF_COOKIE_NAME, csrfToken, {
       path: '/',
       httpOnly: false,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
+      sameSite: cookieSameSite,
+      secure: isProd,
       maxAge: SESSION_MAX_AGE_SECONDS,
     })
   }
@@ -285,14 +288,14 @@ export async function buildApp(opts?: { isProduction?: boolean; cookieSecret?: s
     reply.clearCookie(SESSION_COOKIE_NAME, {
       path: '/',
       httpOnly: true,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
+      sameSite: cookieSameSite,
+      secure: isProd,
     })
     reply.clearCookie(CSRF_COOKIE_NAME, {
       path: '/',
       httpOnly: false,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
+      sameSite: cookieSameSite,
+      secure: isProd,
     })
   }
 
@@ -565,8 +568,8 @@ export async function buildApp(opts?: { isProduction?: boolean; cookieSecret?: s
       reply.setCookie(CSRF_COOKIE_NAME, csrfToken, {
         path: '/',
         httpOnly: false,
-        sameSite: 'lax',
-        secure: process.env.NODE_ENV === 'production',
+        sameSite: cookieSameSite,
+        secure: isProd,
         maxAge: SESSION_MAX_AGE_SECONDS,
       })
 

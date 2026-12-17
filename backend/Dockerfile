@@ -36,5 +36,5 @@ COPY --chown=node:node --from=build /app/prisma       ./prisma
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=5 \
-  CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>r.ok?process.exit(0):process.exit(1)).catch(()=>process.exit(1))"
-CMD ["node", "dist/server.js"]
+  CMD node -e "const p=process.env.PORT||3000;fetch('http://127.0.0.1:'+p+'/api/health').then(r=>r.ok?process.exit(0):process.exit(1)).catch(()=>process.exit(1))"
+CMD ["sh", "-lc", "npx prisma migrate deploy --schema=prisma/schema.prisma && node dist/server.js"]

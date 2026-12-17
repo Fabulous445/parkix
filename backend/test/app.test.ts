@@ -1991,8 +1991,9 @@ describe('Backend API Tests', { concurrency: 1 }, () => {
       await app.prisma.user.update({ where: { id: driver.userId }, data: { walletBalance: 2000 } })
 
       // sp-sk-01 has hourlyRate 50. Duration 3 hours -> 150
-      const start = new Date(Date.now() + 5 * 3600 * 1000).toISOString()
-      const end = new Date(Date.now() + 8 * 3600 * 1000).toISOString()
+      const baseNow = Date.now()
+      const start = new Date(baseNow + 5 * 3600 * 1000).toISOString()
+      const end = new Date(baseNow + 8 * 3600 * 1000).toISOString()
 
       const res = await app.inject({
         method: 'POST',
