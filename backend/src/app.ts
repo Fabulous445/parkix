@@ -82,6 +82,7 @@ export async function buildApp(opts?: { isProduction?: boolean; cookieSecret?: s
   const app = Fastify({
     logger: true,
     trustProxy: true,
+    pluginTimeout: 60_000,
     schemaErrorFormatter(errors, dataVar) {
       const msg = errors.map((e) => e.message).filter(Boolean).join('; ') || 'Validation failed'
       return new ValidationProblem(msg, errors, dataVar)

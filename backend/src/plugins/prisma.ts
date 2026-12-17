@@ -1478,8 +1478,24 @@ export async function ensureDefaultSeedSpots(prisma: any) {
       },
     }).catch(() => {})
 
-    // 2. Ensure all 14 hubs exist
-    if (prisma.hub?.findFirst && prisma.hub?.create) {
+    // 2. Ensure all 14 hubs exist (batch insert on PostgreSQL to avoid startup timeout)
+    if (prisma.hub?.createMany) {
+      await prisma.hub.createMany({
+        data: DEFAULT_HUBS.map((hub) => ({
+          id: hub.id,
+          city: hub.city,
+          name: hub.name,
+          district: hub.district,
+          address: hub.address,
+          ceiling: hub.ceiling,
+          hourlyRate: hub.hourlyRate,
+          dailyRate: hub.dailyRate,
+          monthlyRate: hub.monthlyRate,
+          occupiedSeeds: hub.occupiedSeeds,
+        })),
+        skipDuplicates: true,
+      })
+    } else if (prisma.hub?.findFirst && prisma.hub?.create) {
       for (const hub of DEFAULT_HUBS) {
         const existingHub = await prisma.hub.findFirst({
           where: { id: hub.id },
@@ -1503,32 +1519,25 @@ export async function ensureDefaultSeedSpots(prisma: any) {
       }
     }
 
-    // 3. Ensure all real parking spots exist without overwriting administrator edits
-    for (const spot of DEFAULT_SEED_SPOTS) {
-      const existing = await prisma.room.findFirst({
-        where: { OR: [{ code: spot.code }, { id: spot.id }] },
+    // 3 & 4. Ensure all real parking spots and hub floor spots exist (batch insert on PostgreSQL)
+    const allSpots = [...DEFAULT_SEED_SPOTS, ...generateAllHubSpots()]
+    if (prisma.room?.createMany) {
+      await prisma.room.createMany({
+        data: allSpots,
+        skipDuplicates: true,
       })
-      if (!existing) {
-        await prisma.room.create({
-          data: {
-            ...spot,
-          },
+    } else {
+      for (const spot of allSpots) {
+        const existing = await prisma.room.findFirst({
+          where: { OR: [{ code: spot.code }, { id: spot.id }] },
         })
-      }
-    }
-
-    // 4. Ensure hub floor spots exist (20 spots per level across 14 hubs)
-    const hubSpots = generateAllHubSpots()
-    for (const spot of hubSpots) {
-      const existing = await prisma.room.findFirst({
-        where: { OR: [{ code: spot.code }, { id: spot.id }] },
-      })
-      if (!existing) {
-        await prisma.room.create({
-          data: {
-            ...spot,
-          },
-        })
+        if (!existing) {
+          await prisma.room.create({
+            data: {
+              ...spot,
+            },
+          })
+        }
       }
     }
   } catch {
