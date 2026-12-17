@@ -4,7 +4,7 @@ const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_AP
 
 export const http = axios.create({
   baseURL: API_BASE,
-  timeout: 10_000,
+  timeout: 60_000,
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
