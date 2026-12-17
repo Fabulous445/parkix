@@ -66,7 +66,7 @@ export class ErrorBoundary extends Component<Props, State> {
           >
             <Box
               component="img"
-              src="/logo.png?v=7"
+              src={`${import.meta.env.BASE_URL}logo.png?v=7`}
               alt="Parkix"
               sx={{ width: 64, height: 64, mx: 'auto', mb: 2, objectFit: 'contain' }}
             />

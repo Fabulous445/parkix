@@ -102,7 +102,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             className="w-14 h-14 rounded-2xl flex items-center justify-center border mx-auto mb-3 shadow-lg shrink-0"
             style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-strong)' }}
           >
-            <img src="/logo.svg" alt="Parkix" className="w-10 h-10 object-contain rounded-xl" />
+            <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="Parkix" className="w-10 h-10 object-contain rounded-xl" />
           </div>
           <h2 className="font-display font-bold text-2xl tracking-tight">PARKIX</h2>
           <p className="text-xs font-mono text-sec mt-1">
